@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <title>Новый год на большом экране</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!--меню-->>
+    <section id="menu" class="screen active">
+      <h1>🎄 Новый год на большом экране</h1>
+      <div class="tiles">
+        <button class="tile" data-game="blitz"><span>❄️</span><b>Снежный блиц</b><small>Отвечай на вопросы</small></button>
+        <button class="tile" data-game="pairs"><span>🎁</span><b>Ёлочные пары</b><small>Найди одинаковые</small></button>
+        <button class="tile" data-game="race"><span>🛷</span><b>Снежная гонка</b><small>Собирай подарки</small></button>
+      </div>
+    </section>
+
+    <!-- правила -->
+    <section id="rules" class="screen">
+      <h2 id="rules-title"></h2>
+      <p id="rules-how" class="big-text"></p>
+      <p id="rules-score" class="big-text accent"></p>
+      <button id="rules-next" class="big-btn">Запустить раунд</button>
+      <button id="rules-back" class="big-btn secondary">Назад</button>
+    </section>
+
+    <!-- лобби QR -->
+    <section id="lobby" class="screen">
+  <h2>Отсканируйте QR-код</h2>
+  <img id="qr" alt="QR">
+  <p id="join-url" class="small"></p>
+
+  <h3>Сколько участников?</h3>
+  <div id="player-count" class="count-buttons">
+    <button class="count-btn" data-count="2">2</button>
+    <button class="count-btn" data-count="3">3</button>
+    <button class="count-btn" data-count="4">4</button>
+  </div>
+
+  <h3>Подключились: <span id="connected-count">0</span> / <span id="required-count">2</span></h3>
+  <ul id="players-list" class="players"></ul>
+
+  <button id="start-round" class="big-btn" disabled>Старт</button>
+  <button id="play-local" class="big-btn">Играть на доске</button>
+  <button id="lobby-back" class="big-btn secondary">К выбору игры</button>
+</section>
+
+    <!-- игра -->
+    <section id="game" class="screen">
+      <div id="game-header"><span id="game-title"></span><span id="game-timer"></span></div>
+      <div id="game-board"></div>
+      <button id="game-back" class="big-btn secondary">К выбору игры</button>
+    </section>
+
+    <!-- лидерборд -->
+    <section id="leaderboard" class="screen">
+      <h2>🏆 Таблица лидеров</h2>
+      <table id="lb-table"><thead><tr><th>Место</th><th>Игрок</th><th>Результат</th></tr></thead><tbody></tbody></table>
+      <button id="play-again" class="big-btn">Сыграть снова</button>
+      <button id="lb-back" class="big-btn secondary">К выбору игры</button>
+    </section>
+  </div>
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="screen.js"></script>
+</body>
+</html>
