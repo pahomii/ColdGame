@@ -18,7 +18,7 @@ const RULES = {
   },
   race: {
     title: '🛷 Снежная гонка',
-    how: 'Все игроки одновременно собирают подарки, появляющиеся на поле. Раунд длится 60 секунд.',
+    how: 'Все игроки одновременно собирают подарки, появляющиеся на поле. Раунд длится 30 секунд.',
     score: 'Место в рейтинге определяет число собранных подарков.'
   }
 };
@@ -84,8 +84,9 @@ socket.on('room-update', (room) => {
 
 function updateLobby(room) {
   $('players-list').innerHTML = room.players.map(p => `<li>${p.name}${p.connected ? '' : ' (отключён)'}</li>`).join('');
-  $('start-round').disabled = room.players.length < 2;
-  $('qr').style.display = room.players.length >= 2 ? 'none' : 'block';
+  $('connected-count').textContent = room.players.length;
+  updateStartState();
+  $('qr').style.display = room.players.length >= requiredCount ? 'none' : 'block';
 }
 function updateStartState() {
   const room = currentRoom;
@@ -105,32 +106,47 @@ function renderGame(room) {
 
 function renderBlitz(room, board) {
   const st = room.state;
-  if (st.qIndex >= 10) return;
-  const q = window.BLITZ_QUESTIONS ? window.BLITZ_QUESTIONS[st.qIndex] : null;
-  // Вопросы дублируем на клиенте (см. ниже)
+  if (st.qIndex >= BLITZ_QUESTIONS.length) return;
   const question = BLITZ_QUESTIONS[st.qIndex];
   if (!question) return;
   const current = room.players.find(p => p.id === st.currentPlayerId);
+
   const qDiv = document.createElement('div');
   qDiv.className = 'question';
-  qDiv.textContent = `${question.q}`;
+  qDiv.textContent = question.q;
   board.appendChild(qDiv);
+
   const answers = document.createElement('div');
   answers.className = 'answers';
   question.a.forEach((text, i) => {
     const btn = document.createElement('button');
     btn.className = 'answer';
     btn.textContent = text;
-    btn.disabled = !current;
-    btn.addEventListener('click', () => {
-      socket.emit('blitz-answer', { roomId: room.id, playerId: st.currentPlayerId, answerIndex: i });
-    });
+    if (st.locked && st.lastResult) {
+      if (i === st.lastResult.correctIndex) btn.classList.add('correct');
+      if (i === st.lastResult.selectedIndex && !st.lastResult.correct) btn.classList.add('wrong');
+      btn.disabled = true;
+    } else {
+      btn.disabled = !current;
+      btn.addEventListener('click', () => {
+        socket.emit('blitz-answer', {
+          roomId: room.id,
+          playerId: st.currentPlayerId,
+          answerIndex: i
+        });
+      });
+    }
     answers.appendChild(btn);
   });
   board.appendChild(answers);
+
   const turn = document.createElement('div');
   turn.className = 'big-text accent';
-  turn.textContent = current ? `Ход: ${current.name}` : 'Ожидание...';
+  if (st.locked && st.lastResult) {
+    turn.textContent = st.lastResult.correct ? '✅ Верно!' : '❌ Неверно';
+  } else {
+    turn.textContent = current ? `Ход: ${current.name}` : 'Ожидание...';
+  }
   board.appendChild(turn);
 }
 

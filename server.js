@@ -145,25 +145,40 @@ io.on('connection', (socket) => {
 });
 
   socket.on('blitz-answer', ({ roomId, playerId, answerIndex }) => {
-    const room = rooms.get(roomId);
-    if (!room || room.game !== 'blitz' || room.status !== 'playing') return;
-    const st = room.state;
-    if (st.currentPlayerId !== playerId) return;
-    const q = BLITZ_QUESTIONS[st.qIndex];
-    if (!q) return;
-    const correct = answerIndex === q.correct;
-    const p = room.players.find(p => p.id === playerId);
-    if (p && correct) p.score += 1;
-    st.lastResult = { playerId, correct, correctIndex: q.correct, qIndex: st.qIndex };
+  const room = rooms.get(roomId);
+  if (!room || room.game !== 'blitz' || room.status !== 'playing') return;
+  const st = room.state;
+  if (st.currentPlayerId !== playerId) return;
+  if (st.locked) return;
+  const q = BLITZ_QUESTIONS[st.qIndex];
+  if (!q) return;
+  const correct = answerIndex === q.correct;
+  const p = room.players.find(p => p.id === playerId);
+  if (p && correct) p.score += 1;
+
+  st.locked = true;
+  st.lastResult = {
+    playerId,
+    selectedIndex: answerIndex,
+    correctIndex: q.correct,
+    correct
+  };
+  broadcastRoom(room);
+
+  setTimeout(() => {
+    if (!rooms.has(roomId) || room.status !== 'playing') return;
+    st.lastResult = null;
+    st.locked = false;
     st.qIndex += 1;
     if (st.qIndex >= BLITZ_QUESTIONS.length) {
       finishRound(room);
     } else {
       const idx = room.players.findIndex(p => p.id === playerId);
       st.currentPlayerId = room.players[(idx + 1) % room.players.length].id;
+      broadcastRoom(room);
     }
-    broadcastRoom(room);
-  });
+  }, 3000);
+});
 
   socket.on('pairs-flip', ({ roomId, playerId, cardIndex }) => {
     const room = rooms.get(roomId);
@@ -224,7 +239,7 @@ io.on('connection', (socket) => {
 
 function initGameState(game) {
   if (game === 'blitz') {
-    return { qIndex: 0, currentPlayerId: null, lastResult: null };
+    return { qIndex: 0, currentPlayerId: null, lastResult: null, locked: false };
   }
   if (game === 'pairs') {
     const icons = ['🎄','🎁','⭐','❄️','🔔','🍬','🕯️','🧦'];
@@ -232,7 +247,7 @@ function initGameState(game) {
     return { cards, open: [], matched: [], locked: false, currentPlayerId: null };
   }
   if (game === 'race') {
-    return { gifts: [], timeLeft: 60, currentPlayerId: null };
+    return { gifts: [], timeLeft: 30, currentPlayerId: null };
 }
   return {};
 }
@@ -249,7 +264,7 @@ function spawnGift(st) {
 }
 
 function startRaceTimer(room) {
-  room.state.timeLeft = 60;
+  room.state.timeLeft = 30;
   for (let i = 0; i < 5; i++) spawnGift(room.state);
   const interval = setInterval(() => {
     if (!rooms.has(room.id) || room.status !== 'playing') { clearInterval(interval); return; }
@@ -277,12 +292,18 @@ function finishRound(room) {
 
 function getLanIP() {
   const ifaces = os.networkInterfaces();
+  let fallback = 'localhost';
   for (const name of Object.keys(ifaces)) {
     for (const iface of ifaces[name]) {
-      if (iface.family === 'IPv4' && !iface.internal) return iface.address;
+      if (iface.family !== 'IPv4' || iface.internal) continue;
+      fallback = iface.address;
+
+      if (iface.netmask === '255.255.255.0' && name.toLowerCase().includes('беспроводная')) {
+        return iface.address;
+      }
     }
   }
-  return 'localhost';
+  return fallback;
 }
 
 const PORT = 3000;
